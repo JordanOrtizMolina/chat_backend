@@ -1,5 +1,4 @@
 
-
 import base64
 import uuid
 from datetime import datetime, timezone
@@ -9,6 +8,7 @@ from fastapi import WebSocket
 
 from .config import settings
 from .models import ChatMessage, ChatUser
+from .security import create_access_token, verify_access_token
 
 
 class ConnectionManager:
@@ -32,15 +32,19 @@ class ConnectionManager:
     # ── Tokens ───────────────────────────────────────────────────────────────
 
     def create_token(self, user_id: str) -> str:
-        """Codifica user_id en base64 para usarlo como token de sesión."""
-        return base64.urlsafe_b64encode(user_id.encode()).decode()
+        """Crea un JWT firmado para usarlo como token de sesión."""
+        user = self.registered_users.get(user_id)
+        nickname = user.nickname if user else ""
+        return create_access_token(user_id, nickname)
 
     def decode_token(self, token: str) -> Optional[str]:
-        """Decodifica el token. Devuelve None si es inválido."""
-        try:
-            return base64.urlsafe_b64decode(token.encode()).decode()
-        except Exception:
-            return None
+        """Decodifica el token JWT y devuelve el `sub` (user_id) o None."""
+        decoded = verify_access_token(token)
+        if decoded and isinstance(decoded, dict):
+            user_id = decoded.get("sub")
+            if isinstance(user_id, str) and user_id.strip():
+                return user_id
+        return None
 
     # ── Registro ─────────────────────────────────────────────────────────────
 

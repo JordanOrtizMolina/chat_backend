@@ -29,6 +29,8 @@ from fastapi.websockets import WebSocketState
 
 from ..connection_manager import ConnectionManager
 from ..models import ChatMessage
+import jwt
+from ..security import decode_token_strict
 
 router = APIRouter()
 
@@ -127,7 +129,16 @@ async def websocket_endpoint(websocket: WebSocket, token: str) -> None:
     manager: ConnectionManager = websocket.app.state.manager
 
     # Validar token
-    user_id = manager.decode_token(token)
+    try:
+        decoded = decode_token_strict(token)
+        user_id = decoded.get("sub")
+    except jwt.ExpiredSignatureError:
+        await websocket.close(code=4002, reason="Token expirado.")
+        return
+    except jwt.InvalidTokenError:
+        await websocket.close(code=4001, reason="Token inválido o usuario no registrado.")
+        return
+
     if not user_id or not manager.get_user(user_id):
         await websocket.close(code=4001, reason="Token inválido o usuario no registrado.")
         return

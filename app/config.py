@@ -6,6 +6,9 @@ class Settings(BaseSettings):
     allowed_origins: str = "*"
     max_group_messages: int = 100
     max_dm_messages: int = 50
+    jwt_secret: str = "change-me-in-production"
+    jwt_algorithm: str = "HS256"
+    jwt_exp_minutes: int = 60
 
     class Config:
         env_file = ".env"

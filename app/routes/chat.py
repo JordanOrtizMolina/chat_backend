@@ -9,8 +9,10 @@ GET  /health                 — Healthcheck
 """
 
 from fastapi import APIRouter, HTTPException, Request
+import jwt
 
 from ..models import ChatMessage, ChatUser, JoinRequest, JoinResponse
+from ..security import decode_token_strict
 
 router = APIRouter()
 
@@ -71,7 +73,19 @@ def get_dm_history(other_id: str, request: Request) -> list:
         )
 
     manager = get_manager(request)
-    current_user_id = manager.decode_token(token)
+    try:
+        decoded = decode_token_strict(token)
+        current_user_id = decoded.get("sub")
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "EXPIRED_TOKEN", "message": "Token expirado."},
+        )
+    except jwt.InvalidTokenError:
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "INVALID_TOKEN", "message": "Token inválido o usuario no registrado."},
+        )
 
     if not current_user_id or not manager.get_user(current_user_id):
         raise HTTPException(
